@@ -1,9 +1,15 @@
 import https from 'https';
+import dns from 'dns';
 const HOST = "qzcgnvxooiyaigoigmx.supabase.co";
 const KEY = "sb_publishable_h-E4DgrUMP-aCypmTudong_tigyV3j_";
-function call(path, method, body){
+async function resolveIP(){
+  const r = new dns.Resolver(); r.setServers(['8.8.8.8','1.1.1.1']);
+  const ips = await r.resolve4(HOST);
+  return ips[0];
+}
+function call(ip, path, method, body){
   return new Promise((resolve, reject)=>{
-    const req = https.request({hostname: HOST, path, method, headers:{'apikey':KEY,'Authorization':'Bearer '+KEY,'Content-Type':'application/json','Prefer':'return=representation'}}, res=>{
+    const req = https.request({host: ip, servername: HOST, path, method, headers:{'Host':HOST,'apikey':KEY,'Authorization':'Bearer '+KEY,'Content-Type':'application/json','Prefer':'return=representation'}}, res=>{
       let d=''; res.on('data',c=>d+=c); res.on('end',()=>resolve({status:res.statusCode, body:d}));
     });
     req.on('error', reject);
@@ -23,8 +29,9 @@ export default async function handler(req, res){
   else if(req.method==='PATCH'||req.method==='DELETE') path+='?id=eq.'+req.query.id;
   else path+='?select=*';
   try{
-    const r=await call(path, req.method, ['POST','PATCH'].includes(req.method)?req.body:null);
+    const ip = await resolveIP();
+    const r=await call(ip, path, req.method, ['POST','PATCH'].includes(req.method)?req.body:null);
     let data; try{data=JSON.parse(r.body);}catch{data=r.body;}
     return res.status(r.status).json(data);
-  }catch(e){ return res.status(500).json({error:String(e), detail: e.message}); }
+  }catch(e){ return res.status(500).json({error:String(e)}); }
 }
