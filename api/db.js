@@ -8,15 +8,16 @@ export default async function handler(req, res) {
   const table = req.query.table;
   if (!table) return res.status(400).json({ error: 'no table' });
   let url = `${SUPABASE_URL}/rest/v1/${table}`;
-  const params = new URLSearchParams();
-  if (req.query.select) params.set('select', req.query.select);
-  if (req.query.order) params.set('order', req.query.order);
-  if (req.query.id) params.set('id', 'eq.' + req.query.id);
-  const qs = params.toString();
-  if (qs) url += '?' + qs;
+  if (req.method === 'GET') {
+    url += '?select=*&order=created_at.desc';
+  } else if (req.method === 'PATCH' || req.method === 'DELETE') {
+    url += '?id=eq.' + req.query.id;
+  } else {
+    url += '?select=*';
+  }
   const headers = { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json', 'Prefer': 'return=representation' };
   try {
-    const r = await fetch(url, { method: req.method === 'PATCH' ? 'PATCH' : req.method, headers, body: ['POST','PATCH'].includes(req.method) ? JSON.stringify(req.body) : undefined });
+    const r = await fetch(url, { method: req.method, headers, body: ['POST','PATCH'].includes(req.method) ? JSON.stringify(req.body) : undefined });
     const text = await r.text();
     let data; try { data = JSON.parse(text); } catch { data = text; }
     return res.status(r.status).json(data);
