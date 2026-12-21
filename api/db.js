@@ -1,25 +1,30 @@
-const SUPABASE_URL = "https://qzcgnvxooiyaigoigmx.supabase.co";
-const SUPABASE_KEY = "sb_publishable_h-E4DgrUMP-aCypmTudong_tigyV3j_";
-export default async function handler(req, res) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PATCH,DELETE,OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
-  if (req.method === 'OPTIONS') return res.status(200).end();
-  const table = req.query.table;
-  if (!table) return res.status(400).json({ error: 'no table' });
-  let url = `${SUPABASE_URL}/rest/v1/${table}`;
-  if (req.method === 'GET') {
-    url += '?select=*&order=created_at.desc';
-  } else if (req.method === 'PATCH' || req.method === 'DELETE') {
-    url += '?id=eq.' + req.query.id;
-  } else {
-    url += '?select=*';
-  }
-  const headers = { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json', 'Prefer': 'return=representation' };
-  try {
-    const r = await fetch(url, { method: req.method, headers, body: ['POST','PATCH'].includes(req.method) ? JSON.stringify(req.body) : undefined });
-    const text = await r.text();
-    let data; try { data = JSON.parse(text); } catch { data = text; }
+import https from 'https';
+const HOST = "qzcgnvxooiyaigoigmx.supabase.co";
+const KEY = "sb_publishable_h-E4DgrUMP-aCypmTudong_tigyV3j_";
+function call(path, method, body){
+  return new Promise((resolve, reject)=>{
+    const req = https.request({hostname: HOST, path, method, headers:{'apikey':KEY,'Authorization':'Bearer '+KEY,'Content-Type':'application/json','Prefer':'return=representation'}}, res=>{
+      let d=''; res.on('data',c=>d+=c); res.on('end',()=>resolve({status:res.statusCode, body:d}));
+    });
+    req.on('error', reject);
+    if(body) req.write(JSON.stringify(body));
+    req.end();
+  });
+}
+export default async function handler(req, res){
+  res.setHeader('Access-Control-Allow-Origin','*');
+  res.setHeader('Access-Control-Allow-Methods','GET,POST,PATCH,DELETE,OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers','Content-Type');
+  if(req.method==='OPTIONS') return res.status(200).end();
+  const table=req.query.table;
+  if(!table) return res.status(400).json({error:'no table'});
+  let path='/rest/v1/'+table;
+  if(req.method==='GET') path+='?select=*&order=created_at.desc';
+  else if(req.method==='PATCH'||req.method==='DELETE') path+='?id=eq.'+req.query.id;
+  else path+='?select=*';
+  try{
+    const r=await call(path, req.method, ['POST','PATCH'].includes(req.method)?req.body:null);
+    let data; try{data=JSON.parse(r.body);}catch{data=r.body;}
     return res.status(r.status).json(data);
-  } catch (e) { return res.status(500).json({ error: String(e) }); }
+  }catch(e){ return res.status(500).json({error:String(e), detail: e.message}); }
 }
