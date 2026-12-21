@@ -1,10 +1,11 @@
 import https from 'https';
 import dns from 'dns';
+import { promisify } from 'util';
 const HOST = "qzcgnvxooiyaigoigmx.supabase.co";
 const KEY = "sb_publishable_h-E4DgrUMP-aCypmTudong_tigyV3j_";
 async function resolveIP(){
   const r = new dns.Resolver(); r.setServers(['8.8.8.8','1.1.1.1']);
-  const ips = await r.resolve4(HOST);
+  const ips = await promisify(r.resolve4.bind(r))(HOST);
   return ips[0];
 }
 function call(ip, path, method, body){
